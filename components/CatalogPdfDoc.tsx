@@ -267,7 +267,8 @@ export function isPdfSafeImagePath(path: string | undefined | null): boolean {
   if (/^data:image\/(jpeg|jpg|png|webp)/i.test(path)) return true;
   if (/\.svg(\?|$)/i.test(path)) return false;
   if (/placeholder/i.test(path)) return false;
-  return /\.(jpe?g|png|webp)(\?|$)/i.test(path) || path.startsWith("http");
+  if (path.includes("..") || /^https?:\/\//i.test(path)) return false;
+  return /\.(jpe?g|png|webp)(\?|$)/i.test(path);
 }
 
 function absUrl(origin: string | undefined, path: string) {
@@ -445,10 +446,7 @@ export function CatalogPdfDoc({
       </Page>
 
       {vehicles.map((v, i) => {
-        const mapped = imageMap?.[v.slug];
-        const heroSrc =
-          mapped ||
-          (isPdfSafeImagePath(v.image) ? absUrl(meta.origin, v.image) : undefined);
+        const heroSrc = imageMap?.[v.slug];
         return (
           <VehiclePage
             key={v.slug}

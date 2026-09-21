@@ -11,13 +11,32 @@ import https from "node:https";
 
 const DEFAULT_SHEET_ID = "1BG2uR6APbXEMvVvRmdR-Nn0Vko6eobJ6Xam0XX41Ldc";
 
+function isAllowedSheetHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "docs.google.com" ||
+    host === "drive.google.com" ||
+    host.endsWith(".googleusercontent.com")
+  );
+}
+
 function fetchBuffer(url: string, redirectCount = 0): Promise<{ buffer: Buffer; statusCode: number }> {
   return new Promise((resolve, reject) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return reject(new Error("URL de hoja inválida"));
+    }
+    if (parsed.protocol !== "https:" || !isAllowedSheetHost(parsed.hostname)) {
+      return reject(new Error("Host de hoja no permitido"));
+    }
     if (redirectCount > 5) return reject(new Error("Demasiadas redirecciones"));
 
-    https.get(url, { headers: { "User-Agent": "Mozilla/5.0" } }, (res) => {
+    const req = https.get(url, { headers: { "User-Agent": "Mozilla/5.0" } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return resolve(fetchBuffer(res.headers.location, redirectCount + 1));
+        const next = new URL(res.headers.location, url).toString();
+        return resolve(fetchBuffer(next, redirectCount + 1));
       }
 
       const chunks: Buffer[] = [];
@@ -27,6 +46,7 @@ function fetchBuffer(url: string, redirectCount = 0): Promise<{ buffer: Buffer; 
       });
       res.on("error", reject);
     });
+    req.on("error", reject);
   });
 }
 
@@ -125,6 +145,18 @@ export interface SyncReport {
 }
 
 export async function syncFromLiveGoogleSheet(customSheetId?: string): Promise<SyncReport> {
+  if (customSheetId && !/^[a-zA-Z0-9_-]{10,128}$/.test(customSheetId)) {
+    return {
+      success: false,
+      message: "sheetId inválido",
+      totalActive: 0,
+      newVehicles: 0,
+      soldVehicles: 0,
+      updatedVehicles: 0,
+      sheetAccessGranted: false,
+      timestamp: new Date().toISOString(),
+    };
+  }
   const sheetId = customSheetId || DEFAULT_SHEET_ID;
   const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=xlsx`;
 

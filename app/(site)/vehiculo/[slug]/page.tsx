@@ -10,6 +10,7 @@ import {
   spinFramesOf,
 } from "@/lib/vehicles";
 import { getVehicles, getVehicleBySlug } from "@/lib/server/vehiclesStore";
+import { filterPublicCatalog, isPublicCatalogVehicle } from "@/lib/vehicles/publicCatalog";
 import { asset } from "@/lib/asset";
 import VehicleViewer from "@/components/VehicleViewer";
 import CuotaSimulator from "@/components/CuotaSimulator";
@@ -26,7 +27,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const v = (await getVehicleBySlug(slug)) || getVehicle(slug);
-  if (!v) return { title: "Vehículo no encontrado | RG Motors" };
+  if (!v || !isPublicCatalogVehicle(v)) return { title: "Vehículo no encontrado | RG Motors" };
 
   return {
     title: `${v.brand} ${v.model} ${v.year} — ${formatCLP(v.price)} | RG Motors`,
@@ -46,13 +47,10 @@ export default async function VehiclePage({
 }) {
   const { slug } = await params;
   const v = (await getVehicleBySlug(slug)) || getVehicle(slug);
-  if (!v) notFound();
+  if (!v || !isPublicCatalogVehicle(v)) notFound();
 
   const allVehicles = await getVehicles().catch(() => vehicles);
-  const publicVehicles = allVehicles.filter((v) => {
-    const status = v.status || "Disponible";
-    return status !== "Borrador" && status !== "Vendido";
-  });
+  const publicVehicles = filterPublicCatalog(allVehicles);
   const monthly = estimateMonthly(v.price);
 
   return (

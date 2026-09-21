@@ -19,17 +19,7 @@ function authorizeWebhook(req: NextRequest): boolean {
     process.env.INVENTORY_SYNC_SECRET?.trim() ||
     process.env.CRON_SECRET?.trim() ||
     "";
-  const isProd =
-    process.env.VERCEL_ENV === "production" ||
-    (process.env.NODE_ENV === "production" && process.env.VERCEL === "1");
-
-  if (!secret || secret.length < 16) {
-    if (isProd) return false;
-    console.warn(
-      "[InventoryWebhook] Sin secret — permitido solo en desarrollo.",
-    );
-    return true;
-  }
+  if (secret.length < 16) return false;
 
   const auth = req.headers.get("authorization") || "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";

@@ -56,7 +56,13 @@ export async function rateLimitAsync(
 }
 
 export function clientKey(request: Request, prefix: string): string {
-  const fwd = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = fwd || request.headers.get("x-real-ip") || "unknown";
+  // x-real-ip lo fija el proxy (Vercel lo reescribe). El primer hop de
+  // x-forwarded-for lo puede poner el cliente; el último lo agrega el proxy.
+  const real = request.headers.get("x-real-ip")?.trim();
+  const hops = (request.headers.get("x-forwarded-for") || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const ip = real || hops[hops.length - 1] || "unknown";
   return `${prefix}:${ip}`;
 }

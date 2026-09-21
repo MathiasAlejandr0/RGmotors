@@ -59,8 +59,8 @@ export async function POST(req: NextRequest) {
     if (body.budget != null) existing.budget = Number(body.budget);
     if (body.bodyType) existing.bodyType = String(body.bodyType).slice(0, 40);
     if (body.financing != null) existing.financing = Boolean(body.financing);
-    if (body.name) existing.name = String(body.name).slice(0, 80);
-    if (body.contact) existing.contact = String(body.contact).slice(0, 120);
+    if (body.name && !existing.name) existing.name = String(body.name).slice(0, 80);
+    if (body.contact && !existing.contact) existing.contact = String(body.contact).slice(0, 120);
     if (body.trafficSource) existing.trafficSource = body.trafficSource;
     existing.intents = mergeArr(
       existing.intents,

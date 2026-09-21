@@ -21,11 +21,19 @@ describe("rateLimit", () => {
     expect(rateLimit(key, 1, 15).ok).toBe(true);
   });
 
-  it("clientKey usa x-forwarded-for", () => {
-    const req = new Request("http://localhost/api/contact", {
+  it("clientKey prefiere x-real-ip y, si falta, el último hop", () => {
+    const spoofed = new Request("http://localhost/api/contact", {
+      headers: {
+        "x-forwarded-for": "203.0.113.10, 10.0.0.1",
+        "x-real-ip": "198.51.100.20",
+      },
+    });
+    expect(clientKey(spoofed, "contact")).toBe("contact:198.51.100.20");
+
+    const forwarded = new Request("http://localhost/api/contact", {
       headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
     });
-    expect(clientKey(req, "contact")).toBe("contact:203.0.113.10");
+    expect(clientKey(forwarded, "contact")).toBe("contact:10.0.0.1");
   });
 
   it("clientKey cae a unknown sin IP", () => {

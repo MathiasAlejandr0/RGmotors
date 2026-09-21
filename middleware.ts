@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/auth/session";
+import { readPublishedSessionEpoch } from "@/lib/auth/publishedSessionEpoch";
 import { isPublicApi } from "@/lib/auth/apiAccess";
 import { applySecurityHeaders, rejectUntrustedOrigin } from "@/lib/server/security";
 
@@ -29,7 +30,13 @@ export async function middleware(request: NextRequest) {
 
   if (isProtectedAdminPath || isProtectedApi) {
     const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-    const session = await verifyAdminSessionToken(token);
+    const bound = await readPublishedSessionEpoch();
+    const session =
+      bound === "skip"
+        ? await verifyAdminSessionToken(token)
+        : bound === "deny"
+          ? null
+          : await verifyAdminSessionToken(token, bound);
 
     if (!session) {
       if (isProtectedApi) {

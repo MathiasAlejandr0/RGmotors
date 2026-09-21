@@ -72,9 +72,18 @@ function jsonToBase64Url(value: unknown): string {
 export type AdminSessionPayload = {
   sub: string;
   mustChange: boolean;
+  /** Época de credenciales. Un logout o cambio de clave incrementa la época guardada y deja inválido este token. */
+  epoch: number;
   iat: number;
   exp: number;
 };
+
+export function isProductionSessionEnv(): boolean {
+  return (
+    process.env.VERCEL_ENV === "production" ||
+    (process.env.NODE_ENV === "production" && process.env.VERCEL === "1")
+  );
+}
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 días
 export { SESSION_TTL_SECONDS };
@@ -82,6 +91,7 @@ export { SESSION_TTL_SECONDS };
 export async function createAdminSessionToken(
   username: string,
   mustChange: boolean,
+  epoch = 1,
 ): Promise<string> {
   const secret = getSecret();
   if (!secret) {
@@ -89,10 +99,14 @@ export async function createAdminSessionToken(
       "ADMIN_SESSION_SECRET debe tener al menos 32 caracteres en producción.",
     );
   }
+  if (!Number.isInteger(epoch) || epoch < 1) {
+    throw new Error("La época de sesión no es válida.");
+  }
   const now = Math.floor(Date.now() / 1000);
   const payload: AdminSessionPayload = {
     sub: username,
     mustChange,
+    epoch,
     iat: now,
     exp: now + SESSION_TTL_SECONDS,
   };
@@ -103,6 +117,7 @@ export async function createAdminSessionToken(
 
 export async function verifyAdminSessionToken(
   token: string | undefined | null,
+  expectedEpoch?: number,
 ): Promise<AdminSessionPayload | null> {
   const secret = getSecret();
   if (!secret) return null;
@@ -113,7 +128,9 @@ export async function verifyAdminSessionToken(
   if (!timingSafeEqualString(expected, signature)) return null;
   const payload = base64UrlToJson<AdminSessionPayload>(body);
   if (!payload?.sub || !payload.exp) return null;
+  if (!Number.isInteger(payload.epoch) || payload.epoch < 1) return null;
   if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+  if (expectedEpoch !== undefined && payload.epoch !== expectedEpoch) return null;
   return payload;
 }
 

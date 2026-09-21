@@ -14,6 +14,12 @@ describe("admin session tokens", () => {
     expect(payload?.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
   });
 
+  it("rechaza un token de otra época de sesión", async () => {
+    const token = await createAdminSessionToken("mathias", false, 1);
+    expect(await verifyAdminSessionToken(token, 1)).not.toBeNull();
+    expect(await verifyAdminSessionToken(token, 2)).toBeNull();
+  });
+
   it("respeta mustChange en el payload", async () => {
     const token = await createAdminSessionToken("admin", true);
     const payload = await verifyAdminSessionToken(token);

@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile, readdir, unlink, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { existsSync } from "node:fs";
 import { getVehicleBySlug, saveVehicle } from "@/lib/server/vehiclesStore";
 import { storeMediaFile } from "@/lib/server/mediaStorage";
 import { isBlobReady, isVercelProduction } from "@/lib/server/storageHealth";
 import { convertHeicToJpegBuffer, isHeicFile } from "@/lib/server/convertHeic";
 import { requireAdminSession } from "@/lib/auth/requireAdmin";
+import { isPublicCatalogVehicle } from "@/lib/vehicles/publicCatalog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -99,6 +100,11 @@ export async function GET(req: NextRequest) {
 
   // Siempre fresco: tras subir, otra instancia no debe servir caché vieja sin fotos
   const vehicle = await getVehicleBySlug(slug, { bypassCache: true });
+  if (!vehicle || !isPublicCatalogVehicle(vehicle)) {
+    if (!(await requireAdminSession())) {
+      return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+    }
+  }
   const currentCover = (vehicle?.image || "").split("?")[0];
 
   const seen = new Set<string>();
@@ -496,12 +502,25 @@ export async function DELETE(req: NextRequest) {
     }
 
     const safeFilename = String(filename).replace(/[^a-zA-Z0-9._-]/g, "");
+    if (
+      !safeFilename ||
+      safeFilename.includes("..") ||
+      safeFilename.startsWith(".") ||
+      safeFilename.length > 120
+    ) {
+      return NextResponse.json({ error: "Nombre de archivo inválido." }, { status: 400 });
+    }
     const isSpin = type === "spin";
     const targetDir = isSpin
       ? join(/*turbopackIgnore: true*/ process.cwd(), "public", "cars", "spin", slug)
       : join(/*turbopackIgnore: true*/ process.cwd(), "public", "cars", "uploads", slug);
 
     const targetFile = join(targetDir, safeFilename);
+    const root = resolve(targetDir);
+    const resolved = resolve(targetFile);
+    if (resolved !== root && !resolved.startsWith(root + sep)) {
+      return NextResponse.json({ error: "Nombre de archivo inválido." }, { status: 400 });
+    }
 
     if (existsSync(targetFile)) {
       await unlink(targetFile);

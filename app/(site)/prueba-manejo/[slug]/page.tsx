@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVehicleBySlug } from "@/lib/server/vehiclesStore";
 import { getVehicle } from "@/lib/vehicles";
+import { isPublicCatalogVehicle } from "@/lib/vehicles/publicCatalog";
 import TestDriveForm from "@/components/TestDriveForm";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function PruebaManejoPage({
 }) {
   const { slug } = await params;
   const v = (await getVehicleBySlug(slug)) || getVehicle(slug);
-  if (!v) notFound();
+  if (!v || !isPublicCatalogVehicle(v)) notFound();
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">

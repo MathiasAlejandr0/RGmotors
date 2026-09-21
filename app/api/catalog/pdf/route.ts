@@ -1,5 +1,5 @@
 import { readFile, access } from "node:fs/promises";
-import { join } from "node:path";
+import { resolve, sep } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getVehicles } from "@/lib/server/vehiclesStore";
 import { isPublicCatalogVehicle } from "@/lib/vehicles/publicCatalog";
@@ -34,9 +34,12 @@ function publicUrl(origin: string, publicPath: string): string {
 }
 
 async function localFileToDataUri(publicPath: string): Promise<string | null> {
-  if (!isPdfSafeImagePath(publicPath)) return null;
-  const rel = publicPath.replace(/^\/+/, "").split("?")[0];
-  const abs = join(process.cwd(), "public", rel);
+  if (!isPdfSafeImagePath(publicPath) || /^https?:\/\//i.test(publicPath)) return null;
+  const rel = publicPath.replace(/^\/+/, "").split("?")[0] ?? "";
+  if (!rel || rel.includes("..")) return null;
+  const root = resolve(process.cwd(), "public");
+  const abs = resolve(root, rel);
+  if (abs !== root && !abs.startsWith(root + sep)) return null;
   try {
     await access(abs);
     const buf = await readFile(abs);
@@ -49,7 +52,31 @@ async function localFileToDataUri(publicPath: string): Promise<string | null> {
   }
 }
 
-async function fetchUrlToDataUri(url: string): Promise<string | null> {
+function isAllowedPdfImageUrl(url: string, origin: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1") return parsed.protocol === "http:";
+  if (parsed.protocol !== "https:") return false;
+  let originHost = "";
+  try {
+    originHost = new URL(origin).hostname.toLowerCase();
+  } catch {
+    originHost = "";
+  }
+  if (host === originHost) return true;
+  if (host === "drive.google.com" || host === "docs.google.com" || host === "lh3.googleusercontent.com") {
+    return true;
+  }
+  return host.endsWith(".googleusercontent.com") || host.endsWith(".blob.vercel-storage.com");
+}
+
+async function fetchUrlToDataUri(url: string, origin: string): Promise<string | null> {
+  if (!isAllowedPdfImageUrl(url, origin)) return null;
   try {
     const res = await fetch(url, {
       cache: "no-store",
@@ -76,10 +103,13 @@ async function resolveImageDataUri(
   publicPath: string,
   origin: string,
 ): Promise<string | null> {
+  if (/^https?:\/\//i.test(publicPath)) {
+    return fetchUrlToDataUri(publicPath, origin);
+  }
   if (!isPdfSafeImagePath(publicPath)) return null;
   const local = await localFileToDataUri(publicPath);
   if (local) return local;
-  return fetchUrlToDataUri(publicUrl(origin, publicPath));
+  return fetchUrlToDataUri(publicUrl(origin, publicPath), origin);
 }
 
 async function buildImageMap(

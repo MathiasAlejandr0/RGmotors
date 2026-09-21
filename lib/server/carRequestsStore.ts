@@ -18,8 +18,7 @@ export type CarRequest = {
 };
 
 const FILENAME = "car_requests.json";
-
-const SEED_REQUESTS: CarRequest[] = [];
+const MAX_CAR_REQUESTS = 500;
 
 export async function getCarRequests(): Promise<CarRequest[]> {
   const list = await readJson<CarRequest[]>(FILENAME, []);
@@ -31,6 +30,9 @@ export async function addCarRequest(
   data: Omit<CarRequest, "id" | "date" | "status"> & { id?: string; date?: string; status?: CarRequest["status"] }
 ): Promise<CarRequest> {
   const list = await getCarRequests();
+  if (list.length >= MAX_CAR_REQUESTS) {
+    throw new Error("La lista de solicitudes está llena.");
+  }
   const id = data.id || `REQ-${Math.floor(100 + Math.random() * 900)}`;
   const date = data.date || new Date().toISOString();
   const status = data.status || "Pendiente";
