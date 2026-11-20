@@ -11,10 +11,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 function authorizeCron(req: NextRequest): boolean {
+  // Solo Authorization: Bearer (Vercel Cron). Sin ?secret= para que el secreto
+  // no quede en logs ni en Referer. Sin CRON_SECRET válido → cerrado.
   return authorizeMachineSecret(req, ["CRON_SECRET"], {
-    allowQuerySecret: true,
-    allowQueryInProd: process.env.CRON_ALLOW_QUERY_SECRET === "1",
-    searchParams: req.nextUrl.searchParams,
     logLabel: "CronSync",
   });
 }

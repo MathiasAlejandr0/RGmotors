@@ -40,8 +40,7 @@ function presentedSecrets(
 
 /**
  * Autoriza con uno de los secretos de entorno (≥16 chars).
- * En producción sin secreto válido → false.
- * En desarrollo sin secreto → true (con warning).
+ * Sin secreto válido → false en cualquier entorno (fail-closed).
  */
 export function authorizeMachineSecret(
   req: Request,
@@ -61,11 +60,11 @@ export function authorizeMachineSecret(
 
   const isProd = isProductionRuntime();
   if (!candidates.length) {
-    if (isProd) return false;
+    // Fail-closed: sin secreto válido no se autoriza en ningún entorno.
     console.warn(
-      `[${opts?.logLabel || "MachineAuth"}] Sin secreto — permitido solo en desarrollo.`,
+      `[${opts?.logLabel || "MachineAuth"}] Sin secreto configurado (≥16 caracteres) — acceso denegado.`,
     );
-    return true;
+    return false;
   }
 
   const presented = presentedSecrets(req, opts?.extraHeaderNames);

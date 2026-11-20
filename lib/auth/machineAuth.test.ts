@@ -48,6 +48,15 @@ describe("machineAuth", () => {
     expect(authorizeMachineSecret(req, ["CRON_SECRET"])).toBe(false);
   });
 
+  it("rechaza sin secreto configurado, también fuera de producción", () => {
+    delete process.env.CRON_SECRET;
+    process.env.VERCEL_ENV = "development";
+    process.env.NODE_ENV = "development";
+    delete process.env.VERCEL;
+    const req = new Request("http://localhost/api/cron/sync");
+    expect(authorizeMachineSecret(req, ["CRON_SECRET"])).toBe(false);
+  });
+
   it("acepta header extra", () => {
     const req = new Request("http://localhost/api/webhooks/x", {
       headers: { "x-inventory-sync-secret": "test-cron-secret-16chars" },

@@ -33,6 +33,16 @@ describe("rateLimit", () => {
     expect(clientKey(req, "contact")).toBe("contact:198.51.100.20");
   });
 
+  it("clientKey prefiere x-real-ip sobre x-forwarded-for (no confía en XFF[0])", () => {
+    const spoofed = new Request("http://localhost/api/contact", {
+      headers: {
+        "x-forwarded-for": "203.0.113.10, 10.0.0.1",
+        "x-real-ip": "198.51.100.20",
+      },
+    });
+    expect(clientKey(spoofed, "contact")).toBe("contact:198.51.100.20");
+  });
+
   it("clientIp usa el último hop de x-forwarded-for", () => {
     const req = new Request("http://localhost/api/contact", {
       headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },

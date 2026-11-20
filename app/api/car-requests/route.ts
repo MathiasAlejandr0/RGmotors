@@ -44,6 +44,9 @@ export async function POST(req: NextRequest) {
     if (email && !isValidEmail(email)) {
       return NextResponse.json({ error: "Correo electrónico inválido." }, { status: 400 });
     }
+    if (clientName.length > 80 || brand.length > 60 || model.length > 80) {
+      return NextResponse.json({ error: "Hay un campo demasiado largo." }, { status: 400 });
+    }
 
     const item = await addCarRequest({
       clientName,
@@ -53,8 +56,8 @@ export async function POST(req: NextRequest) {
       model,
       maxBudget,
       minYear: body.minYear ? Number(body.minYear) : undefined,
-      fuel: body.fuel ? String(body.fuel).trim() : undefined,
-      transmission: body.transmission ? String(body.transmission).trim() : undefined,
+      fuel: body.fuel ? String(body.fuel).trim().slice(0, 40) : undefined,
+      transmission: body.transmission ? String(body.transmission).trim().slice(0, 40) : undefined,
       notes: body.notes ? String(body.notes).trim().slice(0, 1000) : undefined,
     });
 
@@ -67,6 +70,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, request: item });
   } catch (err) {
+    if (err instanceof Error && err.message === "La lista de solicitudes está llena.") {
+      return NextResponse.json({ error: err.message }, { status: 429 });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Error al procesar solicitud de búsqueda." },
       { status: 500 },

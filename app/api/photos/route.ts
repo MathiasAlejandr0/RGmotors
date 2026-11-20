@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile, readdir, unlink, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { existsSync } from "node:fs";
 import { getVehicleBySlug, saveVehicle } from "@/lib/server/vehiclesStore";
 import { storeMediaFile } from "@/lib/server/mediaStorage";
@@ -520,12 +520,25 @@ export async function DELETE(req: NextRequest) {
     }
 
     const safeFilename = String(filename).replace(/[^a-zA-Z0-9._-]/g, "");
+    if (
+      !safeFilename ||
+      safeFilename.includes("..") ||
+      safeFilename.startsWith(".") ||
+      safeFilename.length > 120
+    ) {
+      return NextResponse.json({ error: "Nombre de archivo inválido." }, { status: 400 });
+    }
     const isSpin = type === "spin";
     const targetDir = isSpin
       ? join(/*turbopackIgnore: true*/ process.cwd(), "public", "cars", "spin", slug)
       : join(/*turbopackIgnore: true*/ process.cwd(), "public", "cars", "uploads", slug);
 
     const targetFile = join(targetDir, safeFilename);
+    const root = resolve(targetDir);
+    const resolved = resolve(targetFile);
+    if (resolved !== root && !resolved.startsWith(root + sep)) {
+      return NextResponse.json({ error: "Nombre de archivo inválido." }, { status: 400 });
+    }
 
     if (existsSync(targetFile)) {
       await unlink(targetFile);

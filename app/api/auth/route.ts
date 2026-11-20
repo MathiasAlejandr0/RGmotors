@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import {
+  bumpSessionEpoch,
   changeAdminCredentials,
   validateAdminLogin,
 } from "@/lib/server/adminCredentials";
@@ -8,8 +9,8 @@ import {
   ADMIN_SESSION_COOKIE,
   SESSION_TTL_SECONDS,
   createAdminSessionToken,
-  verifyAdminSessionToken,
 } from "@/lib/auth/session";
+import { readLiveAdminSession } from "@/lib/auth/liveSession";
 import { clientKey, rateLimitAsync } from "@/lib/server/rateLimit";
 
 function sessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
@@ -30,6 +31,16 @@ export async function POST(request: Request) {
 
     if (action === "logout") {
       const cookieStore = await cookies();
+      const session = await readLiveAdminSession();
+      if (session) {
+        const revoked = await bumpSessionEpoch();
+        if (revoked == null) {
+          return NextResponse.json(
+            { error: "No se pudo cerrar la sesión en el servidor." },
+            { status: 500 },
+          );
+        }
+      }
       cookieStore.set(ADMIN_SESSION_COOKIE, "", { ...sessionCookieOptions(0), maxAge: 0 });
       return NextResponse.json({ success: true });
     }
@@ -45,10 +56,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Demasiados intentos. Espera un minuto." }, { status: 429 });
       }
 
-      const cookieStore = await cookies();
-      const session = await verifyAdminSessionToken(
-        cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
-      );
+      const session = await readLiveAdminSession();
       if (!session) {
         return NextResponse.json({ error: "Sesión inválida" }, { status: 401 });
       }
@@ -82,7 +90,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
 
-      const token = await createAdminSessionToken(newUsername.trim(), false);
+      const token = await createAdminSessionToken(newUsername.trim(), false, result.epoch);
+      const cookieStore = await cookies();
       cookieStore.set(ADMIN_SESSION_COOKIE, token, sessionCookieOptions());
       return NextResponse.json({ success: true, mustChange: false, username: newUsername.trim() });
     }
@@ -109,7 +118,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Usuario o contraseña incorrectos" }, { status: 401 });
     }
 
-    const token = await createAdminSessionToken(result.username, result.mustChange);
+    const token = await createAdminSessionToken(
+      result.username,
+      result.mustChange,
+      result.epoch,
+    );
     const cookieStore = await cookies();
     cookieStore.set(ADMIN_SESSION_COOKIE, token, sessionCookieOptions());
 
@@ -124,10 +137,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
-  const cookieStore = await cookies();
-  const session = await verifyAdminSessionToken(
-    cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
-  );
+  const session = await readLiveAdminSession();
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }

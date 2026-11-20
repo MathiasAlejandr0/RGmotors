@@ -1,14 +1,10 @@
-import { cookies } from "next/headers";
-import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/auth/session";
+import { readLiveAdminSession } from "@/lib/auth/liveSession";
 
 /**
- * Defense-in-depth: exige cookie de admin válida (sin mustChange).
+ * Defense-in-depth: exige cookie de admin válida, época vigente y sin mustChange.
  * El middleware ya filtra, pero las mutaciones sensibles deben revalidar aquí.
  */
 export async function requireAdminSession(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const session = await verifyAdminSessionToken(
-    cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
-  );
+  const session = await readLiveAdminSession();
   return Boolean(session && !session.mustChange);
 }
