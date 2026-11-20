@@ -4,6 +4,9 @@ import {
   isMachineAuthPath,
 } from "@/lib/auth/machineAuth";
 
+/** NODE_ENV es readonly en los tipos de Next; en tests se escribe vía este alias. */
+const env = process.env as Record<string, string | undefined>;
+
 describe("machineAuth", () => {
   const prevCron = process.env.CRON_SECRET;
   const prevVercelEnv = process.env.VERCEL_ENV;
@@ -13,7 +16,7 @@ describe("machineAuth", () => {
   beforeEach(() => {
     process.env.CRON_SECRET = "test-cron-secret-16chars";
     process.env.VERCEL_ENV = "production";
-    process.env.NODE_ENV = "production";
+    env.NODE_ENV = "production";
     process.env.VERCEL = "1";
   });
 
@@ -22,8 +25,8 @@ describe("machineAuth", () => {
     else process.env.CRON_SECRET = prevCron;
     if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
     else process.env.VERCEL_ENV = prevVercelEnv;
-    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = prevNodeEnv;
     if (prevVercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = prevVercel;
   });
@@ -51,7 +54,6 @@ describe("machineAuth", () => {
   it("rechaza sin secreto configurado, también fuera de producción", () => {
     delete process.env.CRON_SECRET;
     process.env.VERCEL_ENV = "development";
-    process.env.NODE_ENV = "development";
     delete process.env.VERCEL;
     const req = new Request("http://localhost/api/cron/sync");
     expect(authorizeMachineSecret(req, ["CRON_SECRET"])).toBe(false);
