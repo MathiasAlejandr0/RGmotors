@@ -75,8 +75,10 @@ fs.writeFileSync(
 const ts = `/**
  * Tasas efectivas Autofin (all-in) calibradas a spider/fee.
  * Regenerar:
- *   node scripts/scrape-autofin-rate-matrix.mjs
+ *   node scripts/scrape-autofin-rate-matrix.mjs --product=2
  *   node scripts/generate-autofin-rate-table.mjs
+ * CI (GitHub Actions): .github/workflows/autofin-rates.yml
+ *   node scripts/sync-autofin-rates-ci.mjs --ci
  *
  * scrapedAt: ${payload.scrapedAt}
  */

@@ -1,0 +1,150 @@
+name: Autofin rates
+
+on:
+  schedule:
+    # Lunes 12:00 UTC (~09:00 Chile invierno)
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync-rates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Detect drift / regenerate rate table
+        id: sync
+        run: |
+          set +e
+          node scripts/sync-autofin-rates-ci.mjs --ci
+          CODE=$?
+          echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+          if [ -f scratch/autofin-drift-report.json ]; then
+            STATUS=$(node -e "console.log(JSON.parse(require('fs').readFileSync('scratch/autofin-drift-report.json','utf8')).status||'')")
+            echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=" >> "$GITHUB_OUTPUT"
+          fi
+          exit 0
+
+      - name: Cloudflare or sync failure — alert issue
+        if: steps.sync.outputs.exit_code == '2' || (steps.sync.outputs.exit_code != '0' && steps.sync.outputs.exit_code != '')
+        run: |
+          set -euo pipefail
+          CODE="${{ steps.sync.outputs.exit_code }}"
+          STATUS="${{ steps.sync.outputs.status }}"
+          if [ "$CODE" = "2" ] || [ "$STATUS" = "cloudflare_blocked" ]; then
+            TITLE="autofin-rates: Cloudflare bloqueó spider/fee"
+          else
+            TITLE="autofin-rates: fallo al sincronizar tasas Trinidad"
+          fi
+          REPORT_JSON='{}'
+          if [ -f scratch/autofin-drift-report.json ]; then
+            REPORT_JSON=$(cat scratch/autofin-drift-report.json)
+          fi
+          BODY=$(cat <<EOF
+          ## Alerta tasas Autofin
+
+          El workflow \`autofin-rates\` no pudo actualizar la tabla tipada.
+
+          - Exit: \`${CODE}\`
+          - Status: \`${STATUS:-unknown}\`
+          - Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          - Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          ### Plan B (local)
+          \`\`\`bash
+          node scripts/scrape-autofin-rate-matrix.mjs --product=2
+          node scripts/generate-autofin-rate-table.mjs
+          \`\`\`
+
+          Report:
+          \`\`\`json
+          ${REPORT_JSON}
+          \`\`\`
+          EOF
+          )
+          EXISTING=$(gh issue list --label autofin-rates --state open --json number --jq '.[0].number // empty' || true)
+          if [ -n "${EXISTING:-}" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+            echo "Comentario en issue #$EXISTING"
+          else
+            gh label create autofin-rates --force 2>/dev/null || true
+            gh issue create --title "$TITLE" --label "autofin-rates" --body "$BODY" || \
+              gh issue create --title "$TITLE" --body "$BODY"
+          fi
+          # CF: no fallar el job (alerta basta). Otros errores: fallar abajo.
+          if [ "$CODE" = "2" ] || [ "$STATUS" = "cloudflare_blocked" ]; then
+            echo "Cloudflare — issue abierto; job continúa OK"
+          else
+            echo "Error no-CF — fallará el job"
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check if rate table changed
+        id: diff
+        if: steps.sync.outputs.exit_code == '0'
+        run: |
+          if git diff --quiet -- lib/finance/autofin-rate-table.ts; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Sin cambios en autofin-rate-table.ts"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- lib/finance/autofin-rate-table.ts
+          fi
+
+      - name: Run Autofin unit tests
+        if: steps.diff.outputs.changed == 'true'
+        run: npx vitest run lib/finance/autofin.test.ts lib/finance/autofin.rules.test.ts
+
+      - name: Build PR body
+        id: prbody
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          REPORT=$( [ -f scratch/autofin-drift-report.json ] && cat scratch/autofin-drift-report.json || echo '{}' )
+          {
+            echo "## Summary"
+            echo "Actualización automática de tasas Autofin (Trinidad / spider/fee, producto 2)."
+            echo ""
+            echo "## Drift report"
+            echo '```json'
+            echo "$REPORT"
+            echo '```'
+            echo ""
+            echo "## Test plan"
+            echo "- [ ] Revisar anclas vs autofin.cl en 1–2 precios"
+            echo "- [ ] Merge y verificar cuota en el simulador web"
+          } > /tmp/pr-body.md
+
+      - name: Create Pull Request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: actualizar tasas Autofin Trinidad"
+          branch: chore/autofin-rates
+          title: "chore: actualizar tasas Autofin Trinidad"
+          body-path: /tmp/pr-body.md
+          labels: |
+            autofin-rates
+          delete-branch: true
+          add-paths: |
+            lib/finance/autofin-rate-table.ts

@@ -7,6 +7,7 @@ import { storeMediaFile } from "@/lib/server/mediaStorage";
 import { isBlobReady, isVercelProduction } from "@/lib/server/storageHealth";
 import { convertHeicToJpegBuffer, isHeicFile } from "@/lib/server/convertHeic";
 import { requireAdminSession } from "@/lib/auth/requireAdmin";
+import { isPublicCatalogVehicle } from "@/lib/vehicles/publicCatalog";
 import {
   driveFileId,
   mediaUrlsEqual,
@@ -104,6 +105,10 @@ export async function GET(req: NextRequest) {
 
   // Siempre fresco: tras subir, otra instancia no debe servir caché vieja sin fotos
   const vehicle = await getVehicleBySlug(slug, { bypassCache: true });
+  const isAdmin = Boolean(await requireAdminSession());
+  if (!vehicle || (!isAdmin && !isPublicCatalogVehicle(vehicle))) {
+    return NextResponse.json({ error: "Vehículo no encontrado." }, { status: 404 });
+  }
   const currentCover = vehicle?.image ? normalizeMediaUrl(vehicle.image) : "";
 
   const seen = new Set<string>();

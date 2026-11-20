@@ -6,22 +6,31 @@ export type TenantSheetConfig = {
   slug: string;
   sheetId: string;
   sheetTab: string;
+  driveFolderId: string;
 };
+
+const SHARED_SHEET_ID =
+  process.env.GOOGLE_SHEET_ID?.trim() ||
+  "1BG2uR6APbXEMvVvRmdR-Nn0Vko6eobJ6Xam0XX41Ldc";
+
+const SHARED_DRIVE_FOLDER_ID =
+  process.env.DRIVE_PHOTOS_FOLDER_ID?.trim() ||
+  "1etQDf-_InkLx8m4_AUMnc8xg2O_137St";
+
+export const CATALOG_TENANT_SLUGS = ["rg-motors", "unidades-chile"] as const;
 
 export const TENANT_SHEETS: Record<string, TenantSheetConfig> = {
   "rg-motors": {
     slug: "rg-motors",
-    sheetId:
-      process.env.GOOGLE_SHEET_ID?.trim() ||
-      "1BG2uR6APbXEMvVvRmdR-Nn0Vko6eobJ6Xam0XX41Ldc",
+    sheetId: SHARED_SHEET_ID,
     sheetTab: "RG MOTORS",
+    driveFolderId: SHARED_DRIVE_FOLDER_ID,
   },
   "unidades-chile": {
     slug: "unidades-chile",
-    sheetId:
-      process.env.GOOGLE_SHEET_ID?.trim() ||
-      "1BG2uR6APbXEMvVvRmdR-Nn0Vko6eobJ6Xam0XX41Ldc",
+    sheetId: SHARED_SHEET_ID,
     sheetTab: "UNIDADES CHILE",
+    driveFolderId: SHARED_DRIVE_FOLDER_ID,
   },
 };
 

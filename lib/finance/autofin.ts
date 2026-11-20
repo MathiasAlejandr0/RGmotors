@@ -10,9 +10,15 @@
  *   POST https://webapi.autofin.cl/v1/spider/fee  Producto 2 = AUTOPLAN USADOS
  *   Seguros Desgravamen + Cesantía (cuota Trinidad all-in).
  *
- * Regenerar tabla:
- *   node scripts/scrape-autofin-rate-matrix.mjs
+ * Regenerar tabla (local):
+ *   node scripts/scrape-autofin-rate-matrix.mjs --product=2
  *   node scripts/generate-autofin-rate-table.mjs
+ *
+ * Automatización (GitHub Actions, lunes):
+ *   .github/workflows/autofin-rates.yml
+ *   → canarios ±1% drift → PR con tabla nueva; si Cloudflare bloquea → issue.
+ *   Manual: Actions → "Autofin rates" → Run workflow
+ *   Plan B local si CF bloquea CI: scrape headed (sin --ci).
  */
 
 /** Copy único para UI: cuota conservadora en web, mejora posible en sucursal. */

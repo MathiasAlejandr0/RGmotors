@@ -58,6 +58,17 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
   },
+  async redirects() {
+    if (isGhPages) return [];
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "rgmotorschile.cl" }],
+        destination: "https://www.rgmotorschile.cl/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
