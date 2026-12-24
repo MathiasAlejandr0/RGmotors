@@ -26,7 +26,7 @@
     "@napi-rs/canvas": "^1.0.3",
     "@react-pdf/renderer": "^4.5.1",
     "@supabase/supabase-js": "^2.117.0",
-    "@vercel/blob": "^2.8.0",
+    "@vercel/blob": "^3.0.1",
     "@vercel/kv": "^3.0.0",
     "cross-spawn": "^7.0.6",
     "exif-parser": "^0.1.12",
