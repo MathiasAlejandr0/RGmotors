@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const XLSX = require('xlsx');
 const { createClient } = require('@vercel/kv');
 
 // Load environment variables from .env.local
@@ -125,7 +124,8 @@ async function main() {
   }
 
   console.log('✅ Archivo XLSX descargado con éxito.');
-  const workbook = XLSX.read(res.buffer, { type: 'buffer' });
+  const { readWorkbookFromBuffer, sheetToJson } = await import('../lib/spreadsheet.mjs');
+  const workbook = await readWorkbookFromBuffer(res.buffer);
 
   const currentVehicles = JSON.parse(fs.readFileSync('data/vehicles.json', 'utf8'));
   let soldArchive = [];
@@ -147,7 +147,7 @@ async function main() {
     }
     const sheet = workbook.Sheets[name];
     if (!sheet) continue;
-    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    const rows = sheetToJson(sheet, { header: 1 });
 
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];

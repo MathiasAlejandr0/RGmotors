@@ -26,23 +26,24 @@
     "@napi-rs/canvas": "^1.0.3",
     "@react-pdf/renderer": "^4.5.1",
     "@supabase/supabase-js": "^2.117.0",
-    "@vercel/blob": "^2.8.0",
+    "@vercel/blob": "^3.0.1",
     "@vercel/kv": "^3.0.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
+    "exceljs": "^4.4.0",
     "exif-parser": "^0.1.12",
     "googleapis": "^180.0.0",
     "heic-decode": "^2.1.0",
     "heic2any": "^0.0.4",
     "import-fresh": "^4.0.0",
-    "next": "^16.2.12",
+    "next": "^16.5.3",
     "parent-module": "^3.2.0",
     "path-exists": "^5.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "sharp": "^0.35.6",
     "shebang-command": "^2.0.0",
     "shebang-regex": "^4.0.0",
-    "three": "^0.185.1",
-    "xlsx": "^0.18.5"
+    "three": "^0.185.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
@@ -57,15 +58,18 @@
     "@vitejs/plugin-react": "^6.0.5",
     "autoprefixer": "^10.5.4",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.3.0",
+    "eslint-config-next": "^16.5.3",
     "globals": "^17.9.0",
     "jsdom": "^29.1.1",
     "pdf-parse": "^1.1.1",
-    "postcss": "^8.5.24",
+    "postcss": "^8.5.35",
     "std-env": "^4.2.0",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.66.0",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "unzipper": "0.12.5"
   }
 }

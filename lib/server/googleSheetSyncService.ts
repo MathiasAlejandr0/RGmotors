@@ -7,7 +7,7 @@ import {
   isInventorySheetTab,
   isSellableSheetRow,
 } from "@/lib/server/sheetSyncGuards";
-import * as XLSX from "xlsx";
+import { readWorkbookFromBuffer, sheetToJson } from "@/lib/spreadsheet";
 import https from "node:https";
 
 const FALLBACK_SHEET_ID = "1BG2uR6APbXEMvVvRmdR-Nn0Vko6eobJ6Xam0XX41Ldc";
@@ -221,9 +221,9 @@ export async function syncFromLiveGoogleSheet(
   }
 
   // Parse XLSX workbook
-  let workbook: XLSX.WorkBook;
+  let workbook: Awaited<ReturnType<typeof readWorkbookFromBuffer>>;
   try {
-    workbook = XLSX.read(res.buffer, { type: "buffer" });
+    workbook = await readWorkbookFromBuffer(res.buffer);
   } catch (err) {
     return {
       success: false,
@@ -256,7 +256,7 @@ export async function syncFromLiveGoogleSheet(
 
     const sheet = workbook.Sheets[name];
     if (!sheet) continue;
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
+    const rows = sheetToJson(sheet, { header: 1 }) as unknown[][];
 
     // Solo el primer bloque activo (índices 1..N). Tras una fila sin patente
     // se ignora el resto (preparación / histórico en la misma pestaña).

@@ -1,6 +1,6 @@
 import https from "node:https";
-import * as XLSX from "xlsx";
 import { Vehicle } from "@/lib/vehicles";
+import { readWorkbookFromBuffer, sheetToJson } from "@/lib/spreadsheet";
 import { getVehicles, saveVehicle } from "./vehiclesStore";
 import {
   orderGalleryWithCover,
@@ -171,7 +171,7 @@ export async function syncCatalogFromDriveFolders(folderUrls: string[]): Promise
 }
 
 export async function parseExcelStockBuffer(buffer: Buffer): Promise<any[]> {
-  const workbook = XLSX.read(buffer, { type: "buffer" });
+  const workbook = await readWorkbookFromBuffer(buffer);
   const vehicles: any[] = [];
 
   for (const name of workbook.SheetNames) {
@@ -179,7 +179,7 @@ export async function parseExcelStockBuffer(buffer: Buffer): Promise<any[]> {
 
     const sheet = workbook.Sheets[name];
     if (!sheet) continue;
-    const rows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    const rows = sheetToJson(sheet, { header: 1 }) as any[][];
 
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];

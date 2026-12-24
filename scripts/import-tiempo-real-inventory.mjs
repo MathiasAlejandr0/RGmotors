@@ -8,7 +8,7 @@
  *
  * Uso: node scripts/import-tiempo-real-inventory.mjs
  */
-import XLSX from "xlsx";
+import { readWorkbookFromFile, sheetToJson } from "../lib/spreadsheet.mjs";
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -183,8 +183,8 @@ function loadExistingByPlate() {
   return map;
 }
 
-function buildVehicles() {
-  const wb = XLSX.readFile(EXCEL);
+async function buildVehicles() {
+  const wb = await readWorkbookFromFile(EXCEL);
   const photos = loadPhotoIndex();
   const existing = loadExistingByPlate();
   const sheets = ["rg motors"];
@@ -193,7 +193,7 @@ function buildVehicles() {
   for (const name of sheets) {
     const sheet = wb.Sheets[name];
     if (!sheet) continue;
-    const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    const rows = sheetToJson(sheet, { defval: "" });
     for (const r of rows) {
       const plate = cleanPlate(r.PATENTE);
       if (plate.length !== 6) continue;
@@ -355,13 +355,13 @@ export const STATUS_TYPES = ["Disponible", "En reserva", "Vendido", "Borrador", 
   writeFileSync(join(ROOT, "lib", "vehicles.ts"), header + JSON.stringify(vehicles, null, 2) + footer, "utf8");
 }
 
-function main() {
+async function main() {
   if (!existsSync(EXCEL)) {
     console.error("No se encontró:", EXCEL);
     process.exit(1);
   }
 
-  const { selected, readyCount, photoHits } = buildVehicles();
+  const { selected, readyCount, photoHits } = await buildVehicles();
   mkdirSync(join(ROOT, "data"), { recursive: true });
   writeFileSync(join(ROOT, "data", "vehicles.json"), JSON.stringify(selected, null, 2), "utf8");
   writeVehiclesTs(selected);
@@ -377,4 +377,7 @@ function main() {
   });
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

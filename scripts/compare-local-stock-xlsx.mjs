@@ -5,7 +5,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import * as XLSX from "xlsx";
+import { readWorkbookFromBuffer, sheetToJson } from "../lib/spreadsheet.mjs";
 import { pickFrontCoverFile } from "./lib/front-cover-map.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -53,7 +53,7 @@ function parseSheetVehicles(wb) {
   for (const name of wb.SheetNames) {
     const norm = name.trim().toUpperCase();
     if (norm !== "RG MOTORS" && norm !== "UNIDADES CHILE") continue;
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" });
+    const rows = sheetToJson(wb.Sheets[name], { header: 1, defval: "" });
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
       if (!r || r.length < 3) continue;
@@ -85,7 +85,7 @@ function parseSheetVehicles(wb) {
   return out;
 }
 
-const wb = XLSX.read(fs.readFileSync(XLSX_PATH), { type: "buffer" });
+const wb = await readWorkbookFromBuffer(fs.readFileSync(XLSX_PATH));
 const sheetAll = parseSheetVehicles(wb);
 const sheetActive = sheetAll.filter((v) => !v.isSold);
 const vehicles = JSON.parse(fs.readFileSync(VEHICLES, "utf8"));

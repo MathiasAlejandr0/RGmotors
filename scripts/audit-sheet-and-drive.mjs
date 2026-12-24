@@ -8,7 +8,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { chromium } from "@playwright/test";
-import * as XLSX from "xlsx";
+import { readWorkbookFromBuffer, sheetToJson } from "../lib/spreadsheet.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -100,7 +100,7 @@ async function main() {
     console.log("Sheet guardado:", outXlsx, "bytes", buf.length, "status", res.status());
 
     if (buf.length > 1000 && !buf.slice(0, 50).toString().includes("<!DOCTYPE")) {
-      const wb = XLSX.read(buf, { type: "buffer" });
+      const wb = await readWorkbookFromBuffer(buf);
       console.log("Hojas:", wb.SheetNames);
       const rows = [];
       for (const name of wb.SheetNames) {
@@ -108,7 +108,7 @@ async function main() {
           // keep RG-related; if unsure include all
         }
         const sheet = wb.Sheets[name];
-        const json = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        const json = sheetToJson(sheet, { header: 1, defval: "" });
         rows.push({ name, rowCount: json.length, preview: json.slice(0, 3) });
       }
       // Prefer sheets with RG MOTORS in name
@@ -116,7 +116,7 @@ async function main() {
         wb.SheetNames.find((n) => /rg\s*motors/i.test(n)) ||
         wb.SheetNames.find((n) => /tiempo\s*real|inventario/i.test(n)) ||
         wb.SheetNames[0];
-      const data = XLSX.utils.sheet_to_json(wb.Sheets[preferred], { defval: "" });
+      const data = sheetToJson(wb.Sheets[preferred], { defval: "" });
       const plates = data
         .map((r) => {
           const keys = Object.keys(r);

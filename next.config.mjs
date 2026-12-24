@@ -54,6 +54,7 @@ const nextConfig = {
   serverExternalPackages: [
     "@napi-rs/canvas",
     "sharp",
+    "exceljs",
   ],
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,

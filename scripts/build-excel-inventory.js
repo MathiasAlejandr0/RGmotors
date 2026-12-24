@@ -1,6 +1,5 @@
 ﻿const fs = require("fs");
 const path = require("path");
-const XLSX = require("xlsx");
 
 function cleanPlate(p) {
   if (!p) return "";
@@ -138,9 +137,10 @@ function determineStatus(rawOfferPrice, rawListPrice, location) {
   return "Disponible";
 }
 
-function parseExcel() {
+async function parseExcel() {
+  const { readWorkbookFromFile, sheetToJson } = await import("../lib/spreadsheet.mjs");
   const excelPath = "C:/Users/mathi/OneDrive/Escritorio/rgmotors/STOCK RG MOTORS_UNIDADES CHILE.xlsx";
-  const workbook = XLSX.readFile(excelPath);
+  const workbook = await readWorkbookFromFile(excelPath);
 
   const sheetsToImport = ["RG MOTORS ", "UNIDADES CHILE"];
   const rawList = [];
@@ -148,7 +148,7 @@ function parseExcel() {
   for (const sheetName of sheetsToImport) {
     const sheet = workbook.Sheets[sheetName];
     if (!sheet) continue;
-    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    const rows = sheetToJson(sheet, { header: 1 });
 
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
@@ -301,7 +301,8 @@ function parseExcel() {
   return [...heroPicks, ...remaining];
 }
 
-const vehicles = parseExcel();
+async function main() {
+const vehicles = await parseExcel();
 console.log(`Generated ${vehicles.length} clean vehicles ready for catalog.`);
 
 // Save to data/vehicles.json
@@ -450,3 +451,9 @@ export const STATUS_TYPES = ["Disponible", "En reserva", "Vendido", "Borrador", 
 
 fs.writeFileSync("lib/vehicles.ts", tsContent, "utf8");
 console.log("Generated and wrote lib/vehicles.ts successfully.");
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
