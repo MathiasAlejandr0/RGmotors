@@ -28,7 +28,7 @@
     "@supabase/supabase-js": "^2.117.0",
     "@vercel/blob": "^2.8.0",
     "@vercel/kv": "^3.0.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "exif-parser": "^0.1.12",
     "googleapis": "^180.0.0",
     "heic-decode": "^2.1.0",
